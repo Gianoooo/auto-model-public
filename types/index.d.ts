@@ -6,6 +6,7 @@ declare module 'claude-code' {
     'auto-model': {
       last: { text: string; pick: Pick } | null
       next: Level | null
+      used: { model: string; effort?: string } | null
     }
   }
 }

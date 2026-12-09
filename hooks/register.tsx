@@ -39,6 +39,7 @@ export async function llmPick($: any, text: string): Promise<Pick> {
 }
 
 const LAST = atom({ plugin: 'auto-model', key: 'last' } as const, null as { text: string; pick: Pick } | null)
+const USED = atom({ plugin: 'auto-model', key: 'used' } as const, null as { model: string; effort?: string } | null)
 const NEXT = atom({ plugin: 'auto-model', key: 'next' } as const, null as Level | null)
 
 // Storico: correzioni dell'utente (rifatte con /riprova, pulsanti o scelte in ask).
@@ -155,12 +156,16 @@ export const register: Register = on => {
   // Solo il loop principale: i subagent tengono il loro modello.
   on('turn.step', async function* ($, e, next) {
     const ok = choice && e.agentId === undefined
-    return yield* next(ok ? { ...e, model: choice!.model, ...(e.effort !== undefined && { effort: choice!.effort }) } : e)
+    const sent = ok ? { ...e, model: choice!.model, ...(e.effort !== undefined && { effort: choice!.effort }) } : e
+    // Registra cosa parte davvero: la riga mostra questo, non la scelta.
+    if (e.agentId === undefined) await update($, USED, () => ({ model: sent.model, effort: typeof sent.effort === 'string' ? sent.effort : undefined }))
+    return yield* next(sent)
   })
 
   // Riga sopra il prompt: scelta dell'ultima richiesta e pulsanti per rifarla più in alto.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const last = await read($, LAST)
+    const used = await read($, USED)
     if (!last || e.props.hasSurvey) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)
     const { model, effort } = last.pick
@@ -168,7 +173,7 @@ export const register: Register = on => {
     const eff = upEffort({ model, effort })
     return (
       <Box>
-        <Text dimColor>◆ {model} · {effort} — {last.pick.why} </Text>
+        <Text dimColor>◆ usato: {used?.model ?? model}{(used?.effort ?? effort) ? ` · ${used?.effort ?? effort}` : ''} — {last.pick.why} </Text>
         {eff && <Button key="eff" label="Effort ▲" onPress={() => rerun($, last.text, { model, effort: eff })} />}
         {up1 && <Button key="mod" label="Modello ▲" onPress={() => rerun($, last.text, up1)} />}
       </Box>
