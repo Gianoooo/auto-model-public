@@ -1,6 +1,12 @@
 # auto-model
 
+> 🇬🇧 **English version below**: after the Italian version, at the end of this document.
+
 Mod per Claude Code che sceglie il **modello** e l'**effort** per ogni richiesta, in base al testo.
+
+## Chi l'ha fatta
+
+Ho creato questa mod per uso personale, con l'aiuto di Claude. Non sono un programmatore né uno sviluppatore: la mod potrebbe non essere perfetta e contenere errori. Usala con questa consapevolezza e leggi la sezione sui dati prima di installarla.
 
 ## Installazione
 
@@ -48,3 +54,60 @@ Dichiarazione completa, verificata sul codice:
 ## Licenza
 
 MIT, vedi `LICENSE`.
+
+---
+
+# auto-model (English)
+
+A Claude Code mod that picks the **model** and **effort** for each request, based on its text.
+
+## Who made it
+
+I created this mod for my own use, with the help of Claude. I am neither a programmer nor a developer: the mod may not be perfect and may contain mistakes. Use it with that in mind, and read the data section before installing it.
+
+## Installation
+
+```
+claude plugin marketplace add Gianoooo/auto-model-public
+claude plugin install auto-model@Gianoooo
+```
+
+Available only in Claude Code (terminal, desktop app, cloud sessions). It does not work in claude.ai chats or Projects.
+
+## How it chooses
+
+For each request, in this order:
+1. **Manual tag**: `[opus]`, `[sonnet:high]`, `[haiku:low]` in the message.
+2. **History**: if two or more past corrections are similar, it uses the level you chose most often.
+3. **Keyword rules**: debug, architecture, security → Opus · high; code → Sonnet · medium; greetings and translations → Haiku · low.
+4. **Small model (Haiku)**: only for requests the rules cannot decide.
+
+To avoid breaking the prompt cache on every message, the mod never moves to a smaller model within a session and ignores one-step effort changes.
+
+## Commands
+
+| Command | Effect |
+|---|---|
+| `/modalita auto \| ask \| off` | `auto` chooses by itself; `ask` asks you on every request; `off` changes nothing |
+| `/riprova effort` | reruns the last request with a higher effort |
+| `/riprova modello` | reruns the last request with the next model up |
+| `/storico` | shows the latest recorded corrections |
+| `/storico reset` | clears the history |
+
+## Data it handles
+
+Full statement, checked against the code:
+- **Prompts sent to Haiku**: only for requests the rules cannot decide, at most 2,000 characters. The call goes through the Claude Code engine, with your account; the mod uses no other service.
+- **Local history**: up to 200 corrections, with the words of the request and the first 80 characters of its text. It stays in Claude Code's state on your computer or in the session container. Clear it with `/storico reset`.
+- **Mode**: saved in Claude Code's state.
+- **No direct network calls** and no access to files, processes or agents.
+
+## Limits
+
+- The rules use keywords: they can be wrong on ambiguous requests.
+- History compares shared words, not meaning.
+- It has not been tested in every environment. To see the exact model used, check Claude Code's debug log.
+
+## License
+
+MIT, see `LICENSE`.
