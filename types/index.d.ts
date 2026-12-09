@@ -1,0 +1,11 @@
+export type Level = { model: string; effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max' }
+export type Pick = Level & { why: string }
+
+declare module 'claude-code' {
+  interface PluginState {
+    'auto-model': {
+      last: { text: string; pick: Pick } | null
+      next: Level | null
+    }
+  }
+}
