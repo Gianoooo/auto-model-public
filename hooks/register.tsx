@@ -39,7 +39,9 @@ export async function llmPick($: any, text: string): Promise<Pick> {
 }
 
 const LAST = atom({ plugin: 'auto-model', key: 'last' } as const, null as { text: string; pick: Pick } | null)
-const VERSION = '0.1.3'
+const VERSION = '0.1.4'
+let choice: Pick | undefined // scelta in uso: la imposta anche il rilancio, senza passare da prompt.submit
+let seen = 0 // diagnostica: rilanci che sono passati da prompt.submit
 let presses = 0 // diagnostica: clic ricevuti dai pulsanti
 const USED = atom({ plugin: 'auto-model', key: 'used' } as const, null as { model: string; effort?: string } | null)
 const NEXT = atom({ plugin: 'auto-model', key: 'next' } as const, null as Level | null)
@@ -90,12 +92,12 @@ const upEffort = (l: Level): ModelEffort | null => {
 }
 
 export const register: Register = on => {
-  let choice: Pick | undefined
   let mode: 'auto' | 'ask' | 'off' = 'auto'
   let prev: Level | undefined
 
   on('prompt.submit', async ($, e, next) => {
     const forced = await read($, NEXT)
+    if (forced) seen += 1
     if (!forced && (e.command || e.isMeta)) return next(e)
     if (mode === 'off' && !forced) {
       choice = undefined
@@ -175,7 +177,7 @@ export const register: Register = on => {
     const eff = upEffort({ model, effort })
     return (
       <Box>
-        <Text dimColor>◆ usato: {used?.model ?? model}{(used?.effort ?? effort) ? ` · ${used?.effort ?? effort}` : ''} — {last.pick.why} · v{VERSION} · clic {presses} </Text>
+        <Text dimColor>◆ usato: {used?.model ?? model}{(used?.effort ?? effort) ? ` · ${used?.effort ?? effort}` : ''} — {last.pick.why} · v{VERSION} · clic {presses} · hook {seen} </Text>
         {eff && <Button key="eff" label="Effort ▲" onPress={() => rerun($, last.text, { model, effort: eff })} />}
         {up1 && <Button key="mod" label="Modello ▲" onPress={() => rerun($, last.text, up1)} />}
       </Box>
@@ -193,6 +195,7 @@ async function decide($: any, text: string): Promise<Pick> {
 // Rilancia l'ultima richiesta con il livello scelto dal pulsante.
 async function rerun($: any, text: string, level: Level) {
   presses += 1
+  choice = { ...level, why: 'rifatta' }
   await update($, NEXT, () => level)
   await update($, LAST, () => ({ text, pick: { ...level, why: 'rifatta' } }))
   await learn($, text, level)
