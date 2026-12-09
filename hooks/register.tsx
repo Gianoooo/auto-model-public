@@ -40,6 +40,7 @@ export async function llmPick($: any, text: string): Promise<Pick> {
 
 const LAST = atom({ plugin: 'auto-model', key: 'last' } as const, null as { text: string; pick: Pick } | null)
 const VERSION = '0.1.6'
+let prev: Level | undefined // ultima scelta in uso, base della stabilità
 let choice: Pick | undefined // scelta in uso: la imposta anche il rilancio, senza passare da prompt.submit
 let seen = 0 // diagnostica: rilanci che sono passati da prompt.submit
 let presses = 0 // diagnostica: clic ricevuti dai pulsanti
@@ -93,7 +94,6 @@ const upEffort = (l: Level): ModelEffort | null => {
 
 export const register: Register = on => {
   let mode: 'auto' | 'ask' | 'off' = 'auto'
-  let prev: Level | undefined
 
   on('prompt.submit', async ($, e, next) => {
     const forced = await read($, NEXT)
