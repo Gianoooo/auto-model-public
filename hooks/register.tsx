@@ -92,8 +92,8 @@ export const register: Register = on => {
   let prev: Level | undefined
 
   on('prompt.submit', async ($, e, next) => {
-    if (e.command || e.isMeta) return next(e)
     const forced = await read($, NEXT)
+    if (!forced && (e.command || e.isMeta)) return next(e)
     if (mode === 'off' && !forced) {
       choice = undefined
       return next(e)
@@ -186,6 +186,7 @@ async function decide($: any, text: string): Promise<Pick> {
 // Rilancia l'ultima richiesta con il livello scelto dal pulsante.
 async function rerun($: any, text: string, level: Level) {
   await update($, NEXT, () => level)
+  await update($, LAST, () => ({ text, pick: { ...level, why: 'rifatta' } }))
   await learn($, text, level)
   await $.prompt.submit({ text, asUser: true })
 }
