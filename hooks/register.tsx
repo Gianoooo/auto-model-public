@@ -39,7 +39,7 @@ export async function llmPick($: any, text: string): Promise<Pick> {
 }
 
 const LAST = atom({ plugin: 'auto-model', key: 'last' } as const, null as { text: string; pick: Pick } | null)
-const VERSION = '0.1.5'
+const VERSION = '0.1.6'
 let choice: Pick | undefined // scelta in uso: la imposta anche il rilancio, senza passare da prompt.submit
 let seen = 0 // diagnostica: rilanci che sono passati da prompt.submit
 let presses = 0 // diagnostica: clic ricevuti dai pulsanti
@@ -196,6 +196,7 @@ async function decide($: any, text: string): Promise<Pick> {
 async function rerun($: any, text: string, level: Level) {
   presses += 1
   choice = { ...level, why: 'rifatta' }
+  prev = { model: level.model, effort: level.effort }
   await update($, NEXT, () => level)
   await update($, LAST, () => ({ text, pick: { ...level, why: 'rifatta' } }))
   await learn($, text, level)
