@@ -1,1 +1,13 @@
-{ "name": "Gianoooo", "owner": { "name": "Gianoooo" }, "plugins": [ { "name": "auto-model", "source": "./", "description": "Sceglie modello ed effort per ogni richiesta" } ] }
+{
+  "name": "Gianoooo",
+  "owner": {
+    "name": "Gianoooo"
+  },
+  "plugins": [
+    {
+      "name": "auto-model",
+      "source": "./",
+      "description": "Picks the model and effort for each request"
+    }
+  ]
+}

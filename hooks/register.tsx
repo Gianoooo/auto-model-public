@@ -4,7 +4,7 @@ import { atom, read, update } from 'claude-code'
 type Pick = { model: string; effort: ModelEffort; why: string }
 type Level = { model: string; effort: ModelEffort }
 
-// Parole chiave: null se nessuna regola decide, così il modello piccolo risponde.
+// Keywords (Italian and English): null when no rule decides, so the small model answers.
 const HARD = /\b(architettur|progett|refactor|debug|bug|perch[eé] non|ottimizz|sicurezz|security|audit|migra|algoritm|dimostr|analizz|strategi|design|race condition|concorren)/i
 const MID = /\b(scriv|crea|implementa|modifica|aggiungi|correggi|fix|test|script|funzione|codice|write|create|implement|add|update)/i
 const EASY = /^(ciao|grazie|ok|s[iì]|no|hi|thanks)\b|\b(traduci|riassumi|cos'?[eè]|che ore|definisci|elenca|ricordami|ripetimi|translate|summari[sz]e|what is|remind me)\b/i
@@ -13,9 +13,9 @@ const TAG = /\[(opus|sonnet|haiku)(:(low|medium|high|xhigh|max))?\]/i
 export const classify = (text: string): Pick | null => {
   const t = text.trim()
   const tag = t.match(TAG)
-  if (tag) return { model: tag[1]!.toLowerCase(), effort: (tag[3]?.toLowerCase() ?? 'medium') as ModelEffort, why: 'manuale' }
-  if (HARD.test(t) || t.length > 1500) return { model: 'opus', effort: 'high', why: 'complessa' }
-  if (EASY.test(t) && t.length < 60) return { model: 'haiku', effort: 'low', why: 'semplice' }
+  if (tag) return { model: tag[1]!.toLowerCase(), effort: (tag[3]?.toLowerCase() ?? 'medium') as ModelEffort, why: 'manual' }
+  if (HARD.test(t) || t.length > 1500) return { model: 'opus', effort: 'high', why: 'complex' }
+  if (EASY.test(t) && t.length < 60) return { model: 'haiku', effort: 'low', why: 'simple' }
   if (MID.test(t)) return { model: 'sonnet', effort: 'medium', why: 'standard' }
   return null
 }
@@ -23,39 +23,37 @@ export const classify = (text: string): Pick | null => {
 const LEVELS: ModelEffort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 const MODELS = ['haiku', 'sonnet', 'opus']
 
-// Fallback: il modello piccolo sceglie per i casi che le regole non decidono.
-// shortcut: una chiamata haiku in più solo per i prompt ambigui, nessun fallback su errore (usa sonnet·medium).
+// Fallback: the small model picks for cases the rules cannot decide.
+// shortcut: one extra haiku call only for ambiguous prompts; on error it falls back to sonnet·medium.
 export async function llmPick($: any, text: string): Promise<Pick> {
   const r = await $.model.complete({
     model: 'haiku',
     maxTokens: 60,
-    prompt: `Scegli modello (haiku|sonnet|opus) ed effort (low|medium|high|xhigh|max) per questa richiesta. Rispondi solo JSON {"model":"..","effort":"..","reason":"max 8 parole"}.\n\nRichiesta:\n${text.slice(0, 2000)}`,
+    prompt: `Pick a model (haiku|sonnet|opus) and an effort (low|medium|high|xhigh|max) for this request. Reply with JSON only: {"model":"..","effort":"..","reason":"max 8 words"}.\n\nRequest:\n${text.slice(0, 2000)}`,
   })
   try {
     const o = JSON.parse(r.text.match(/\{[\s\S]*\}/)![0])
-    if (MODELS.includes(o.model) && LEVELS.includes(o.effort)) return { model: o.model, effort: o.effort as ModelEffort, why: String(o.reason ?? 'modello').slice(0, 60) }
+    if (MODELS.includes(o.model) && LEVELS.includes(o.effort)) return { model: o.model, effort: o.effort as ModelEffort, why: String(o.reason ?? 'small model').slice(0, 60) }
   } catch {}
   return { model: 'sonnet', effort: 'medium', why: 'standard' }
 }
 
 const LAST = atom({ plugin: 'auto-model', key: 'last' } as const, null as { text: string; pick: Pick } | null)
-const VERSION = '0.1.6'
-let prev: Level | undefined // ultima scelta in uso, base della stabilità
-let choice: Pick | undefined // scelta in uso: la imposta anche il rilancio, senza passare da prompt.submit
-let seen = 0 // diagnostica: rilanci che sono passati da prompt.submit
-let presses = 0 // diagnostica: clic ricevuti dai pulsanti
+const VERSION = '0.2.0'
+let prev: Level | undefined // last choice in use, baseline for stability
+let choice: Pick | undefined // choice in use; a retry sets it directly, without going through prompt.submit
 const USED = atom({ plugin: 'auto-model', key: 'used' } as const, null as { model: string; effort?: string } | null)
 const NEXT = atom({ plugin: 'auto-model', key: 'next' } as const, null as Level | null)
 
-// Storico: correzioni dell'utente (rifatte con /riprova, pulsanti o scelte in ask).
-// shortcut: somiglianza a parole in comune (Jaccard), non per significato; se sbaglia, passare al modello piccolo.
+// History: the user's corrections (retries with /retry, buttons, or picks in ask mode).
+// shortcut: similarity by shared words (Jaccard), not by meaning; if it misfires, switch to the small model.
 export type Fix = { words: string[]; model: string; effort: ModelEffort; text: string }
 const words = (t: string) => [...new Set(t.toLowerCase().match(/[a-zàèéìòù]{4,}/g) ?? [])]
 const sim = (a: string[], b: string[]) => {
   const i = a.filter(w => b.includes(w)).length
   return i / (a.length + b.length - i || 1)
 }
-// Servono almeno 2 correzioni simili; vince il livello più frequente.
+// Needs at least 2 similar corrections; the most frequent level wins.
 export const fromHistory = (hist: Fix[], text: string): Pick | null => {
   const w = words(text)
   const near = hist.filter(f => sim(w, f.words) >= 0.4)
@@ -64,7 +62,7 @@ export const fromHistory = (hist: Fix[], text: string): Pick | null => {
   for (const f of near) count.set(`${f.model}|${f.effort}`, (count.get(`${f.model}|${f.effort}`) ?? 0) + 1)
   const [best] = [...count.entries()].sort((a, b) => b[1] - a[1])
   const [model, effort] = best![0].split('|')
-  return { model: model!, effort: effort as ModelEffort, why: 'storico' }
+  return { model: model!, effort: effort as ModelEffort, why: 'history' }
 }
 const getHist = async ($: any): Promise<Fix[]> => ((await $.store.get('history')) as Fix[] | undefined) ?? []
 async function learn($: any, text: string, l: Level) {
@@ -72,13 +70,13 @@ async function learn($: any, text: string, l: Level) {
   await $.store.set('history', [...hist, { words: words(text), model: l.model, effort: l.effort, text: text.slice(0, 80) }].slice(-200))
 }
 
-// Stabilità (cache): in una sessione non si scende di modello e non si cambia effort per un solo gradino.
-const EXPLICIT = new Set(['manuale', 'rifatta', 'scelta tua'])
+// Stability (cache): within a session never move to a smaller model and ignore one-step effort changes.
+const EXPLICIT = new Set(['manual', 'retry', 'your choice'])
 export const stabilize = (prev: Level | undefined, pick: Pick): Pick => {
   if (!prev || EXPLICIT.has(pick.why)) return pick
   const dm = MODELS.indexOf(pick.model) - MODELS.indexOf(prev.model)
   if (dm > 0) return pick
-  if (dm < 0) return { ...prev, why: `${pick.why}, resto su ${prev.model}` }
+  if (dm < 0) return { ...prev, why: `${pick.why}, staying on ${prev.model}` }
   const de = LEVELS.indexOf(pick.effort) - LEVELS.indexOf(prev.effort)
   return Math.abs(de) <= 1 ? { ...pick, effort: prev.effort } : pick
 }
@@ -97,19 +95,18 @@ export const register: Register = on => {
 
   on('prompt.submit', async ($, e, next) => {
     const forced = await read($, NEXT)
-    if (forced) seen += 1
     if (!forced && (e.command || e.isMeta)) return next(e)
     if (mode === 'off' && !forced) {
       choice = undefined
       return next(e)
     }
     let pick: Pick = forced
-      ? { ...forced, why: 'rifatta' }
+      ? { ...forced, why: 'retry' }
       : stabilize(prev, await decide($, e.text))
     if (forced) await update($, NEXT, () => null)
     else if (mode === 'ask') {
       const asked = await confirm($, pick)
-      if (asked.why === 'scelta tua') await learn($, e.text, asked)
+      if (asked.why === 'your choice') await learn($, e.text, asked)
       pick = asked
     }
     choice = pick
@@ -121,52 +118,55 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     mode = ((await $.store.get('mode')) as typeof mode) ?? 'auto'
-    await $.command.register({ name: 'modalita', description: 'Modalità scelta modello: /modalita auto | ask | off' })
-    await $.command.register({ name: 'storico', description: 'Mostra le correzioni imparate: /storico [reset]' })
-    await $.command.register({ name: 'riprova', description: 'Rifai l\'ultima richiesta con un livello superiore: /riprova effort | modello' })
+    await $.command.register({ name: 'mode', description: 'Model selection mode: /mode auto | ask | off' })
+    await $.command.register({ name: 'history', description: 'Show learned corrections: /history [reset]' })
+    await $.command.register({ name: 'retry', description: 'Rerun the last request one level up: /retry effort | model' })
     return next(e)
   })
 
-  on('command.run', { command: 'modalita' }, async ($, e) => {
+  on('command.run', { command: 'mode' }, async ($, e) => {
     const m = e.args.trim().toLowerCase()
-    if (m !== 'auto' && m !== 'ask' && m !== 'off') return { text: `Modalità: ${mode}. Usa /modalita auto | ask | off.` }
+    if (m !== 'auto' && m !== 'ask' && m !== 'off') return { text: `Mode: ${mode}. Use /mode auto | ask | off.` }
     mode = m
     await $.store.set('mode', m)
-    return { text: `Modalità: ${m}.` }
+    return { text: `Mode: ${m}.` }
   })
 
-  on('command.run', { command: 'storico' }, async ($, e) => {
+  on('command.run', { command: 'history' }, async ($, e) => {
     if (e.args.trim() === 'reset') {
       await $.store.set('history', [])
-      return { text: 'Storico cancellato.' }
+      return { text: 'History cleared.' }
     }
     const h = await getHist($)
-    if (!h.length) return { text: 'Storico vuoto: nessuna correzione registrata.' }
-    return { text: h.slice(-10).map(f => `${f.model}·${f.effort}  ${f.text}`).join('\n') + `\n(${h.length} correzioni; servono 2 simili per influenzare la scelta)` }
+    if (!h.length) return { text: 'History is empty: no corrections recorded.' }
+    return { text: h.slice(-10).map(f => `${f.model}·${f.effort}  ${f.text}`).join('\n') + `\n(${h.length} corrections; 2 similar ones are needed to influence a choice)` }
   })
 
-  on('command.run', { command: 'riprova' }, async ($, e) => {
+  on('command.run', { command: 'retry' }, async ($, e) => {
     const last = await read($, LAST)
-    if (!last) return { text: 'Nessuna richiesta da rifare.' }
+    if (!last) return { text: 'No request to retry.' }
     const { model, effort } = last.pick
     const what = e.args.trim().toLowerCase()
-    const level: Level | null = what.startsWith('eff') ? (upEffort({ model, effort }) ? { model, effort: upEffort({ model, effort })! } : null) : what.startsWith('mod') ? up({ model, effort }) : null
-    if (!what.startsWith('eff') && !what.startsWith('mod')) return { text: `Ultima scelta: ${model} · ${effort}. Usa /riprova effort oppure /riprova modello.` }
-    if (!level) return { text: `Già al massimo: ${model} · ${effort}.` }
+    const isEffort = what.startsWith('eff')
+    const isModel = what.startsWith('mod')
+    if (!isEffort && !isModel) return { text: `Last choice: ${model} · ${effort}. Use /retry effort or /retry model.` }
+    const next = isEffort ? upEffort({ model, effort }) : up({ model, effort })
+    const level: Level | null = next === null ? null : typeof next === 'string' ? { model, effort: next } : next
+    if (!level) return { text: `Already at the maximum: ${model} · ${effort}.` }
     void rerun($, last.text, level)
-    return { text: `Rifaccio con ${level.model} · ${level.effort}.` }
+    return { text: `Retrying with ${level.model} · ${level.effort}.` }
   })
 
-  // Solo il loop principale: i subagent tengono il loro modello.
+  // Main loop only: subagents keep their own model.
   on('turn.step', async function* ($, e, next) {
     const ok = choice && e.agentId === undefined
     const sent = ok ? { ...e, model: choice!.model, ...(e.effort !== undefined && { effort: choice!.effort }) } : e
-    // Registra cosa parte davvero: la riga mostra questo, non la scelta.
+    // Record what is actually sent: the row shows this, not the choice.
     if (e.agentId === undefined) await update($, USED, () => ({ model: sent.model, effort: typeof sent.effort === 'string' ? sent.effort : undefined }))
     return yield* next(sent)
   })
 
-  // Riga sopra il prompt: scelta dell'ultima richiesta e pulsanti per rifarla più in alto.
+  // Row above the prompt (under the last answer on desktop): what was used, retry buttons, mode selector.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const last = await read($, LAST)
     const used = await read($, USED)
@@ -175,43 +175,48 @@ export const register: Register = on => {
     const { model, effort } = last.pick
     const up1 = up({ model, effort })
     const eff = upEffort({ model, effort })
+    const cycle = async () => {
+      mode = mode === 'auto' ? 'ask' : mode === 'ask' ? 'off' : 'auto'
+      await $.store.set('mode', mode)
+      await update($, LAST, l => (l ? { ...l } : l)) // a write redraws the row
+    }
     return (
       <Box>
-        <Text dimColor>◆ usato: {used?.model ?? model}{(used?.effort ?? effort) ? ` · ${used?.effort ?? effort}` : ''} — {last.pick.why} · v{VERSION} · clic {presses} · hook {seen} </Text>
+        <Text dimColor>◆ used: {used?.model ?? model}{(used?.effort ?? effort) ? ` · ${used?.effort ?? effort}` : ''} — {last.pick.why} · v{VERSION} </Text>
         {eff && <Button key="eff" label="Effort ▲" onPress={() => rerun($, last.text, { model, effort: eff })} />}
-        {up1 && <Button key="mod" label="Modello ▲" onPress={() => rerun($, last.text, up1)} />}
+        {up1 && <Button key="mod" label="Model ▲" onPress={() => rerun($, last.text, up1)} />}
+        <Button key="mode" label={`Mode: ${mode}`} onPress={cycle} />
       </Box>
     )
   })
 }
 
-// Ordine: tag manuale > storico (gratis) > regole > modello piccolo (a pagamento).
+// Order: manual tag > history (free) > rules > small model (paid).
 async function decide($: any, text: string): Promise<Pick> {
   const c = classify(text)
-  if (c?.why === 'manuale') return c
+  if (c?.why === 'manual') return c
   return fromHistory(await getHist($), text) ?? c ?? (await llmPick($, text))
 }
 
-// Rilancia l'ultima richiesta con il livello scelto dal pulsante.
+// Reruns the last request at the level picked by a button or /retry.
 async function rerun($: any, text: string, level: Level) {
-  presses += 1
-  choice = { ...level, why: 'rifatta' }
+  choice = { ...level, why: 'retry' }
   prev = { model: level.model, effort: level.effort }
   await update($, NEXT, () => level)
-  await update($, LAST, () => ({ text, pick: { ...level, why: 'rifatta' } }))
+  await update($, LAST, () => ({ text, pick: { ...level, why: 'retry' } }))
   await learn($, text, level)
   await $.prompt.submit({ text, asUser: true })
-  // Se prompt.submit non è passato (messaggi di plugin), il livello non va lasciato al messaggio successivo.
+  // If prompt.submit did not run (plugin messages), the level must not leak to the next message.
   await update($, NEXT, () => null)
 }
 
-// Modalità ask: conferma o cambia la scelta; se chiudi la domanda resta quella proposta.
+// Ask mode: confirm or change the choice; if the question is dismissed the proposal stays.
 const OPTS: Record<string, Level> = { 'Haiku · low': { model: 'haiku', effort: 'low' }, 'Sonnet · medium': { model: 'sonnet', effort: 'medium' }, 'Opus · high': { model: 'opus', effort: 'high' } }
 async function confirm($: any, pick: Pick): Promise<Pick> {
   try {
-    const keep = `Usa ${pick.model} · ${pick.effort}`
-    const a: string = await $.ui.ask(`Modello per questa richiesta (${pick.why})?`, { header: 'Modello', options: [keep, ...Object.keys(OPTS)] })
-    return OPTS[a] ? { ...OPTS[a]!, why: 'scelta tua' } : pick
+    const keep = `Use ${pick.model} · ${pick.effort}`
+    const a: string = await $.ui.ask(`Model for this request (${pick.why})?`, { header: 'Model', options: [keep, ...Object.keys(OPTS)] })
+    return OPTS[a] ? { ...OPTS[a]!, why: 'your choice' } : pick
   } catch {
     return pick
   }

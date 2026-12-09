@@ -27,21 +27,25 @@ Per ogni richiesta, in quest'ordine:
 
 Per evitare di cambiare cache a ogni messaggio, la mod non scende di modello nella stessa sessione e ignora cambi di effort di un solo gradino.
 
+## Interfaccia
+
+Sopra il prompt compare una riga: `◆ used: modello · effort — motivo · versione`, con i pulsanti **Effort ▲**, **Model ▲** e **Mode: auto/ask/off**. Mostra ciò che è stato davvero inviato. Nell'app desktop la riga si vede; nell'interfaccia web di Claude Code non viene disegnata, ma restano la barra di stato e i comandi.
+
 ## Comandi
 
 | Comando | Effetto |
 |---|---|
-| `/modalita auto \| ask \| off` | `auto` sceglie da sola; `ask` ti chiede a ogni richiesta; `off` non cambia nulla |
-| `/riprova effort` | rifà l'ultima richiesta con effort più alto |
-| `/riprova modello` | rifà l'ultima richiesta con il modello superiore |
-| `/storico` | mostra le ultime correzioni registrate |
-| `/storico reset` | cancella lo storico |
+| `/mode auto \| ask \| off` | `auto` sceglie da sola; `ask` ti chiede a ogni richiesta; `off` non cambia nulla |
+| `/retry effort` | rifà l'ultima richiesta con effort più alto |
+| `/retry model` | rifà l'ultima richiesta con il modello superiore |
+| `/history` | mostra le ultime correzioni registrate |
+| `/history reset` | cancella lo storico |
 
 ## Dati che tratta
 
 Dichiarazione completa, verificata sul codice:
 - **Prompt inviati a Haiku**: solo per le richieste che le regole non decidono, al massimo 2.000 caratteri. La chiamata passa dal motore di Claude Code, con il tuo account; la mod non usa altri servizi.
-- **Storico locale**: fino a 200 correzioni, con le parole della richiesta e i primi 80 caratteri del testo. Resta nello stato di Claude Code sul tuo computer o nel container di sessione. Si cancella con `/storico reset`.
+- **Storico locale**: fino a 200 correzioni, con le parole della richiesta e i primi 80 caratteri del testo. Resta nello stato di Claude Code sul tuo computer o nel container di sessione. Si cancella con `/history reset`.
 - **Modalità**: salvata nello stato di Claude Code.
 - **Nessuna chiamata di rete diretta** e nessun accesso a file, processi o agenti.
 
@@ -84,21 +88,25 @@ For each request, in this order:
 
 To avoid breaking the prompt cache on every message, the mod never moves to a smaller model within a session and ignores one-step effort changes.
 
+## Interface
+
+A row appears above the prompt: `◆ used: model · effort — reason · version`, with the **Effort ▲**, **Model ▲** and **Mode: auto/ask/off** buttons. It shows what was actually sent. It is drawn in the desktop app; the Claude Code web interface does not draw it, but the status bar and the commands still work.
+
 ## Commands
 
 | Command | Effect |
 |---|---|
-| `/modalita auto \| ask \| off` | `auto` chooses by itself; `ask` asks you on every request; `off` changes nothing |
-| `/riprova effort` | reruns the last request with a higher effort |
-| `/riprova modello` | reruns the last request with the next model up |
-| `/storico` | shows the latest recorded corrections |
-| `/storico reset` | clears the history |
+| `/mode auto \| ask \| off` | `auto` chooses by itself; `ask` asks you on every request; `off` changes nothing |
+| `/retry effort` | reruns the last request with a higher effort |
+| `/retry model` | reruns the last request with the next model up |
+| `/history` | shows the latest recorded corrections |
+| `/history reset` | clears the history |
 
 ## Data it handles
 
 Full statement, checked against the code:
 - **Prompts sent to Haiku**: only for requests the rules cannot decide, at most 2,000 characters. The call goes through the Claude Code engine, with your account; the mod uses no other service.
-- **Local history**: up to 200 corrections, with the words of the request and the first 80 characters of its text. It stays in Claude Code's state on your computer or in the session container. Clear it with `/storico reset`.
+- **Local history**: up to 200 corrections, with the words of the request and the first 80 characters of its text. It stays in Claude Code's state on your computer or in the session container. Clear it with `/history reset`.
 - **Mode**: saved in Claude Code's state.
 - **No direct network calls** and no access to files, processes or agents.
 
