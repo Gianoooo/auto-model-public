@@ -39,7 +39,7 @@ export async function llmPick($: any, text: string): Promise<Pick> {
 }
 
 const LAST = atom({ plugin: 'auto-model', key: 'last' } as const, null as { text: string; pick: Pick } | null)
-const VERSION = '0.2.0'
+const VERSION = '0.2.1'
 let prev: Level | undefined // last choice in use, baseline for stability
 let choice: Pick | undefined // choice in use; a retry sets it directly, without going through prompt.submit
 const USED = atom({ plugin: 'auto-model', key: 'used' } as const, null as { model: string; effort?: string } | null)
@@ -182,7 +182,7 @@ export const register: Register = on => {
     }
     return (
       <Box>
-        <Text dimColor>◆ used: {used?.model ?? model}{(used?.effort ?? effort) ? ` · ${used?.effort ?? effort}` : ''} — {last.pick.why} · v{VERSION} </Text>
+        <Text dimColor>◆ used: {used?.model ?? model} · {used ? (used.effort ?? 'no effort sent') : effort} — {last.pick.why} · v{VERSION} </Text>
         {eff && <Button key="eff" label="Effort ▲" onPress={() => rerun($, last.text, { model, effort: eff })} />}
         {up1 && <Button key="mod" label="Model ▲" onPress={() => rerun($, last.text, up1)} />}
         <Button key="mode" label={`Mode: ${mode}`} onPress={cycle} />
