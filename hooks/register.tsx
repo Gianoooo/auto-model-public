@@ -39,7 +39,7 @@ export async function llmPick($: any, text: string): Promise<Pick> {
 }
 
 const LAST = atom({ plugin: 'auto-model', key: 'last' } as const, null as { text: string; pick: Pick } | null)
-const VERSION = '0.2.1'
+const VERSION = '0.3.0'
 let prev: Level | undefined // last choice in use, baseline for stability
 let choice: Pick | undefined // choice in use; a retry sets it directly, without going through prompt.submit
 const USED = atom({ plugin: 'auto-model', key: 'used' } as const, null as { model: string; effort?: string } | null)
@@ -100,9 +100,11 @@ export const register: Register = on => {
       choice = undefined
       return next(e)
     }
-    let pick: Pick = forced
-      ? { ...forced, why: 'retry' }
-      : stabilize(prev, await decide($, e.text))
+    const raw = forced ? undefined : await decide($, e.text)
+    let pick: Pick = forced ? { ...forced, why: 'retry' } : stabilize(prev, raw!)
+    if (raw && prev && MODELS.indexOf(raw.model) < MODELS.indexOf(prev.model) && pick.model === prev.model) {
+      pick = await downgrade($, raw, pick)
+    }
     if (forced) await update($, NEXT, () => null)
     else if (mode === 'ask') {
       const asked = await confirm($, pick)
@@ -196,6 +198,21 @@ async function decide($: any, text: string): Promise<Pick> {
   const c = classify(text)
   if (c?.why === 'manual') return c
   return fromHistory(await getHist($), text) ?? c ?? (await llmPick($, text))
+}
+
+// Long chat + cheaper model wanted: summarize first, then switch, or stay (the cache is lost either way on a switch).
+const LONG = 40 // % of the context window; shortcut: fixed threshold, tune with real use
+async function downgrade($: any, raw: Pick, kept: Pick): Promise<Pick> {
+  try {
+    const pct: number = (await $.session.usage()).context.percent ?? 0
+    if (pct < LONG) return kept
+    const yes = `Summarize, then switch to ${raw.model}`
+    const a: string = await $.ui.ask(`Chat is ${Math.round(pct)}% full. ${raw.model} would be enough, but switching reloads the whole chat uncached.`, { header: 'Downgrade', options: [yes, `Stay on ${kept.model}`] })
+    if (a !== yes) return kept
+    return 'skip' in (await $.session.compact()) ? kept : raw
+  } catch {
+    return kept
+  }
 }
 
 // Reruns the last request at the level picked by a button or /retry.
