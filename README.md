@@ -25,7 +25,7 @@ Per ogni richiesta, in quest'ordine:
 3. **Regole a parole chiave**: debug, architettura, sicurezza → Opus · high; codice → Sonnet · medium; saluti e traduzioni → Haiku · low.
 4. **Modello piccolo (Haiku)**: solo per le richieste che le regole non decidono.
 
-Per evitare di cambiare cache a ogni messaggio, la mod non scende di modello nella stessa sessione e ignora cambi di effort di un solo gradino. Eccezione: se la conversazione occupa almeno il 40% della finestra di contesto e basterebbe un modello più piccolo, la mod chiede se riassumere la conversazione e poi scendere, oppure restare.
+Per evitare di cambiare cache a ogni messaggio, la mod non scende di modello nella stessa sessione e ignora cambi di effort di un solo gradino. Eccezione: se la conversazione occupa almeno il 40% della finestra di contesto e basterebbe un modello più piccolo, la mod chiede se riassumere la conversazione e poi scendere, oppure restare (solo in modalità auto; se scegli di restare, non lo richiede più in quella sessione).
 
 ## Interfaccia
 
@@ -87,7 +87,7 @@ For each request, in this order:
 3. **Keyword rules**: debug, architecture, security → Opus · high; code → Sonnet · medium; greetings and translations → Haiku · low.
 4. **Small model (Haiku)**: only for requests the rules cannot decide.
 
-To avoid breaking the prompt cache on every message, the mod never moves to a smaller model within a session and ignores one-step effort changes. Exception: when the chat fills at least 40% of the context window and a smaller model would do, the mod asks whether to summarize the chat and then switch down, or stay.
+To avoid breaking the prompt cache on every message, the mod never moves to a smaller model within a session and ignores one-step effort changes. Exception: when the chat fills at least 40% of the context window and a smaller model would do, the mod asks whether to summarize the chat and then switch down, or stay (auto mode only; if you choose to stay, it does not ask again in that session).
 
 ## Interface
 

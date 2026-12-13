@@ -39,7 +39,7 @@ export async function llmPick($: any, text: string): Promise<Pick> {
 }
 
 const LAST = atom({ plugin: 'auto-model', key: 'last' } as const, null as { text: string; pick: Pick } | null)
-const VERSION = '0.3.0'
+const VERSION = '0.3.1'
 let prev: Level | undefined // last choice in use, baseline for stability
 let choice: Pick | undefined // choice in use; a retry sets it directly, without going through prompt.submit
 const USED = atom({ plugin: 'auto-model', key: 'used' } as const, null as { model: string; effort?: string } | null)
@@ -102,7 +102,7 @@ export const register: Register = on => {
     }
     const raw = forced ? undefined : await decide($, e.text)
     let pick: Pick = forced ? { ...forced, why: 'retry' } : stabilize(prev, raw!)
-    if (raw && prev && MODELS.indexOf(raw.model) < MODELS.indexOf(prev.model) && pick.model === prev.model) {
+    if (mode === 'auto' && raw && prev && MODELS.indexOf(raw.model) < MODELS.indexOf(prev.model) && pick.model === prev.model) {
       pick = await downgrade($, raw, pick)
     }
     if (forced) await update($, NEXT, () => null)
@@ -119,6 +119,7 @@ export const register: Register = on => {
   })
 
   on('session.start', async ($, e, next) => {
+    declined = false
     mode = ((await $.store.get('mode')) as typeof mode) ?? 'auto'
     await $.command.register({ name: 'mode', description: 'Model selection mode: /mode auto | ask | off' })
     await $.command.register({ name: 'history', description: 'Show learned corrections: /history [reset]' })
@@ -201,14 +202,18 @@ async function decide($: any, text: string): Promise<Pick> {
 }
 
 // Long chat + cheaper model wanted: summarize first, then switch, or stay (the cache is lost either way on a switch).
+let declined = false // 'Stay' holds for the rest of the session
 const LONG = 40 // % of the context window; shortcut: fixed threshold, tune with real use
-async function downgrade($: any, raw: Pick, kept: Pick): Promise<Pick> {
+export async function downgrade($: any, raw: Pick, kept: Pick): Promise<Pick> {
   try {
     const pct: number = (await $.session.usage()).context.percent ?? 0
-    if (pct < LONG) return kept
+    if (declined || pct < LONG) return kept
     const yes = `Summarize, then switch to ${raw.model}`
     const a: string = await $.ui.ask(`Chat is ${Math.round(pct)}% full. ${raw.model} would be enough, but switching reloads the whole chat uncached.`, { header: 'Downgrade', options: [yes, `Stay on ${kept.model}`] })
-    if (a !== yes) return kept
+    if (a !== yes) {
+      declined = true
+      return kept
+    }
     return 'skip' in (await $.session.compact()) ? kept : raw
   } catch {
     return kept

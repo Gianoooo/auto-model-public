@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { classify, fromHistory, stabilize } from './register'
+import { classify, downgrade, fromHistory, stabilize } from './register'
 import { CASES } from './dataset'
 
 test('dataset: regole deterministiche', () => {
@@ -30,4 +30,19 @@ test('history', () => {
   expect(fromHistory(h, 'analizza il report vendite annuale')).toEqual({ model: 'opus', effort: 'high', why: 'history' })
   expect(fromHistory(h.slice(0, 1), 'analizza il report vendite annuale')).toBeNull()
   expect(fromHistory(h, 'ciao come stai')).toBeNull()
+})
+
+test('downgrade', async () => {
+  const raw: any = { model: 'haiku', effort: 'low', why: 'simple' }
+  const kept: any = { model: 'opus', effort: 'low', why: 'simple, staying on opus' }
+  const yes = 'Summarize, then switch to haiku'
+  const fake = (percent: number, answer: string, skip = false) => ({
+    session: { usage: async () => ({ context: { percent } }), compact: async () => (skip ? { skip: 'no' } : { messages: [] }) },
+    ui: { ask: async () => answer },
+  })
+  expect(await downgrade(fake(30, yes), raw, kept)).toBe(kept)
+  expect(await downgrade(fake(50, yes), raw, kept)).toBe(raw)
+  expect(await downgrade(fake(50, yes, true), raw, kept)).toBe(kept)
+  expect(await downgrade(fake(50, 'Stay on opus'), raw, kept)).toBe(kept)
+  expect(await downgrade(fake(50, yes), raw, kept)).toBe(kept) // 'Stay' holds
 })
