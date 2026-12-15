@@ -5,9 +5,11 @@ type Pick = { model: string; effort: ModelEffort; why: string }
 type Level = { model: string; effort: ModelEffort }
 
 // Keywords (Italian and English): null when no rule decides, so the small model answers.
-const HARD = /\b(architettur|progett|refactor|debug|bug|perch[eé] non|ottimizz|sicurezz|security|audit|migra|algoritm|dimostr|analizz|strategi|design|race condition|concorren)/i
+const HARD = /\b(architettur|progetta|progettare|refactor|debug|bug|perch[eé] non|ottimizz|sicurezz|security|audit|migra|algoritm|dimostr|analizz|strategi|design|race condition|concorren|deadlock|flaky|memory leak|lock-free|token rotation|jwt|crittograf)/i
 const MID = /\b(scriv|crea|implementa|modifica|aggiungi|correggi|fix|test|script|funzione|codice|write|create|implement|add|update)/i
 const EASY = /^(ciao|grazie|ok|s[iì]|no|hi|thanks)\b|\b(traduci|riassumi|cos'?[eè]|che ore|definisci|elenca|ricordami|ripetimi|translate|summari[sz]e|what is|remind me)\b/i
+// Small mechanical edits: cheapest model. shortcut: keyword list, extend as misses show up.
+const TRIVIAL = /\b(typo|refuso|rinomin|rename|gitignore|fittizi|dummy)/i
 const TAG = /\[(opus|sonnet|haiku)(:(low|medium|high|xhigh|max))?\]/i
 
 export const classify = (text: string): Pick | null => {
@@ -15,6 +17,7 @@ export const classify = (text: string): Pick | null => {
   const tag = t.match(TAG)
   if (tag) return { model: tag[1]!.toLowerCase(), effort: (tag[3]?.toLowerCase() ?? 'medium') as ModelEffort, why: 'manual' }
   if (HARD.test(t) || t.length > 1500) return { model: 'opus', effort: 'high', why: 'complex' }
+  if (TRIVIAL.test(t) && t.length < 120) return { model: 'haiku', effort: 'low', why: 'simple' }
   if (EASY.test(t) && t.length < 60) return { model: 'haiku', effort: 'low', why: 'simple' }
   if (MID.test(t)) return { model: 'sonnet', effort: 'medium', why: 'standard' }
   return null

@@ -14,6 +14,12 @@ test('classifica', () => {
   expect(classify('x'.repeat(200) + ' qualcosa')).toBeNull()
 })
 
+test('regole: banale vs complesso', () => {
+  expect(classify('Rinomina usr in user in tutto il progetto')!.model).toBe('haiku')
+  expect(classify("Correggi il typo 'recieve' in messages.md")!.model).toBe('haiku')
+  expect(classify('Perché il test flaky fallisce una volta su dieci?')!.model).toBe('opus')
+})
+
 test('stabilità', () => {
   const sonnet = { model: 'sonnet', effort: 'medium' as const }
   expect(stabilize(undefined, { model: 'haiku', effort: 'low', why: 'x' }).model).toBe('haiku')
