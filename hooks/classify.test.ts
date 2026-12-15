@@ -1,17 +1,23 @@
 import { expect, test } from 'claude-code/testing'
-import { classify, downgrade, fromHistory, stabilize } from './register'
+import { classify, downgrade, fromHistory, llmPick, stabilize } from './register'
 import { CASES } from './dataset'
 
 test('dataset: regole deterministiche', () => {
   const decided = CASES.filter(c => classify(c.prompt) !== null)
   const ok = decided.filter(c => classify(c.prompt)!.model === c.model && classify(c.prompt)!.effort === c.effort)
   const pct = Math.round((ok.length / decided.length) * 100)
-  expect(pct).toBeGreaterThanOrEqual(70)
+  expect(pct).toBeGreaterThanOrEqual(90)
 })
 
 test('classifica', () => {
   expect(classify('[opus:max] ciao')).toEqual({ model: 'opus', effort: 'max', why: 'manual' })
   expect(classify('x'.repeat(200) + ' qualcosa')).toBeNull()
+})
+
+test('regole: banale vs complesso', () => {
+  expect(classify('Rinomina usr in user in tutto il progetto')!.model).toBe('haiku')
+  expect(classify("Correggi il typo 'recieve' in messages.md")!.model).toBe('haiku')
+  expect(classify('Perché il test flaky fallisce una volta su dieci?')!.model).toBe('opus')
 })
 
 test('stabilità', () => {
@@ -45,4 +51,12 @@ test('downgrade', async () => {
   expect(await downgrade(fake(50, yes, true), raw, kept)).toBe(kept)
   expect(await downgrade(fake(50, 'Stay on opus'), raw, kept)).toBe(kept)
   expect(await downgrade(fake(50, yes), raw, kept)).toBe(kept) // 'Stay' holds
+})
+
+test('fallback: errore o timeout non blocca', async () => {
+  const boom = { model: { complete: async () => { throw new Error('x') } } }
+  const unanswered = { model: { complete: async () => ({ isAnswered: false, text: '' }) } }
+  expect((await llmPick(boom, 'ciao')).model).toBe('sonnet')
+  expect((await llmPick(unanswered, 'ciao')).model).toBe('sonnet')
+  expect(classify('[fable:high] pensaci')!.model).toBe('fable')
 })

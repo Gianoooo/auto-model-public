@@ -1,4 +1,4 @@
-# auto-model
+# auto-model-effort
 
 > 🇬🇧 **English version below**: after the Italian version, at the end of this document.
 
@@ -12,7 +12,7 @@ Ho creato questa mod per uso personale, con l'aiuto di Claude. Non sono un progr
 
 ```
 claude plugin marketplace add Gianoooo/auto-model-public
-claude plugin install auto-model@Gianoooo
+claude plugin install auto-model-effort@Gianoooo
 ```
 
 Disponibile solo in Claude Code (terminale, app desktop, sessioni cloud). Non funziona nelle chat e nei Progetti di claude.ai.
@@ -20,10 +20,12 @@ Disponibile solo in Claude Code (terminale, app desktop, sessioni cloud). Non fu
 ## Come sceglie
 
 Per ogni richiesta, in quest'ordine:
-1. **Tag manuale**: `[opus]`, `[sonnet:high]`, `[haiku:low]` nel messaggio.
+1. **Tag manuale**: `[opus]`, `[sonnet:high]`, `[haiku:low]`, `[fable]` nel messaggio. Fable solo con il tag o con **Model ▲**: le regole non lo scelgono mai, e serve un account che lo abbia.
 2. **Storico**: se due o più correzioni passate sono simili, usa il livello che hai scelto più spesso.
 3. **Regole a parole chiave**: debug, architettura, sicurezza → Opus · high; codice → Sonnet · medium; saluti e traduzioni → Haiku · low.
-4. **Modello piccolo (Haiku)**: solo per le richieste che le regole non decidono.
+4. **Modello piccolo (Haiku)**: solo per le richieste che le regole non decidono. Vede anche l'ultima risposta di Claude, per capire richieste brevi come "fallo". Se la chiamata fallisce o supera 15 secondi, usa Sonnet · medium.
+
+Se cambi a mano il modello o l'effort dai menu di Claude Code, la mod si ferma e rispetta la tua scelta finché non usi `/mode` o il pulsante **Mode**.
 
 Per evitare di cambiare cache a ogni messaggio, la mod non scende di modello nella stessa sessione e ignora cambi di effort di un solo gradino. Eccezione: se la conversazione occupa almeno il 40% della finestra di contesto e basterebbe un modello più piccolo, la mod chiede se riassumere la conversazione e poi scendere, oppure restare (solo in modalità auto; se scegli di restare, non lo richiede più in quella sessione).
 
@@ -44,7 +46,7 @@ Sopra il prompt compare una riga: `◆ used: modello · effort — motivo · ver
 ## Dati che tratta
 
 Dichiarazione completa, verificata sul codice:
-- **Prompt inviati a Haiku**: solo per le richieste che le regole non decidono, al massimo 2.000 caratteri. La chiamata passa dal motore di Claude Code, con il tuo account; la mod non usa altri servizi.
+- **Prompt inviati a Haiku**: solo per le richieste che le regole non decidono, al massimo 2.000 caratteri, più gli ultimi 400 caratteri dell'ultima risposta di Claude. La chiamata passa dal motore di Claude Code, con il tuo account; la mod non usa altri servizi.
 - **Storico locale**: fino a 200 correzioni, con le parole della richiesta e i primi 80 caratteri del testo. Resta nello stato di Claude Code sul tuo computer o nel container di sessione. Si cancella con `/history reset`.
 - **Modalità**: salvata nello stato di Claude Code.
 - **Occupazione del contesto**: la mod legge solo la percentuale della finestra di contesto usata. Riassume (compatta) la conversazione solo se lo scegli tu.
@@ -62,7 +64,7 @@ MIT, vedi `LICENSE`.
 
 ---
 
-# auto-model (English)
+# auto-model-effort (English)
 
 A Claude Code mod that picks the **model** and **effort** for each request, based on its text.
 
@@ -74,7 +76,7 @@ I created this mod for my own use, with the help of Claude. I am neither a progr
 
 ```
 claude plugin marketplace add Gianoooo/auto-model-public
-claude plugin install auto-model@Gianoooo
+claude plugin install auto-model-effort@Gianoooo
 ```
 
 Available only in Claude Code (terminal, desktop app, cloud sessions). It does not work in claude.ai chats or Projects.
@@ -82,10 +84,12 @@ Available only in Claude Code (terminal, desktop app, cloud sessions). It does n
 ## How it chooses
 
 For each request, in this order:
-1. **Manual tag**: `[opus]`, `[sonnet:high]`, `[haiku:low]` in the message.
+1. **Manual tag**: `[opus]`, `[sonnet:high]`, `[haiku:low]`, `[fable]` in the message. Fable only by tag or **Model ▲**: the rules never pick it, and your account needs access to it.
 2. **History**: if two or more past corrections are similar, it uses the level you chose most often.
 3. **Keyword rules**: debug, architecture, security → Opus · high; code → Sonnet · medium; greetings and translations → Haiku · low.
-4. **Small model (Haiku)**: only for requests the rules cannot decide.
+4. **Small model (Haiku)**: only for requests the rules cannot decide. It also sees Claude's last reply, to understand short requests such as "do it". If the call fails or takes over 15 seconds, it uses Sonnet · medium.
+
+If you change the model or effort by hand in Claude Code's menus, the mod steps aside and respects your choice until you use `/mode` or the **Mode** button.
 
 To avoid breaking the prompt cache on every message, the mod never moves to a smaller model within a session and ignores one-step effort changes. Exception: when the chat fills at least 40% of the context window and a smaller model would do, the mod asks whether to summarize the chat and then switch down, or stay (auto mode only; if you choose to stay, it does not ask again in that session).
 
@@ -106,7 +110,7 @@ A row appears above the prompt: `◆ used: model · effort — reason · version
 ## Data it handles
 
 Full statement, checked against the code:
-- **Prompts sent to Haiku**: only for requests the rules cannot decide, at most 2,000 characters. The call goes through the Claude Code engine, with your account; the mod uses no other service.
+- **Prompts sent to Haiku**: only for requests the rules cannot decide, at most 2,000 characters, plus the last 400 characters of Claude's previous reply. The call goes through the Claude Code engine, with your account; the mod uses no other service.
 - **Local history**: up to 200 corrections, with the words of the request and the first 80 characters of its text. It stays in Claude Code's state on your computer or in the session container. Clear it with `/history reset`.
 - **Mode**: saved in Claude Code's state.
 - **Context usage**: the mod reads only the share of the context window in use. It summarizes (compacts) the chat only if you choose to.

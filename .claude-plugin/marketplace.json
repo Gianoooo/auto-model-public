@@ -5,7 +5,7 @@
   },
   "plugins": [
     {
-      "name": "auto-model",
+      "name": "auto-model-effort",
       "source": "./",
       "description": "Picks the model and effort for each request"
     }
