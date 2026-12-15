@@ -2,7 +2,7 @@
 
 > 🇬🇧 **English version below**, after the Italian one.
 
-Aggiornato: 2026-12-15 · versione 0.4.0 · branch `claude/regole-trivial-1797369921` (non ancora su `main`)
+Aggiornato: 2026-12-15 · versione 0.4.0 · su `main` (PR #1 unita)
 
 ## Goal
 Mod per Claude Code che sceglie modello ed effort per ogni richiesta, al costo più basso possibile.
@@ -35,8 +35,8 @@ Non sono uno sviluppatore: lavoro con Claude. Risposte brevi, codice nel repo Gi
 - Non verificato: alias `fable`, storico dopo la rinomina, cambi di modello fatti dal motore letti come cambi manuali, fallback dopo l'aggiunta del contesto.
 
 ## Da fare
-- Merge della pull request su `main`.
 - Rinominare il repo (opzionale) e aggiornare il comando `marketplace add`.
+- Avvisare chi ha `auto-model@Gianoooo`: deve installare `auto-model-effort@Gianoooo`.
 - Aggiungere `author` e descrizione del marketplace (avvisi di validazione).
 - Misurare di nuovo con un dataset scritto da altri.
 
@@ -44,7 +44,7 @@ Non sono uno sviluppatore: lavoro con Claude. Risposte brevi, codice nel repo Gi
 
 # 00 – Project status: auto-model-effort
 
-Updated: 2026-12-15 · version 0.4.0 · branch `claude/regole-trivial-1797369921` (not yet on `main`)
+Updated: 2026-12-15 · version 0.4.0 · on `main` (PR #1 merged)
 
 ## Goal
 A Claude Code mod that picks the model and effort for each request at the lowest possible cost.
@@ -77,7 +77,7 @@ I am not a developer: I work with Claude. Short answers, code in the GitHub repo
 - Not verified: the `fable` alias, history after the rename, engine-made model changes read as manual changes, the fallback after adding context.
 
 ## To do
-- Merge the pull request into `main`.
 - Rename the repo (optional) and update the `marketplace add` command.
+- Tell users of `auto-model@Gianoooo` to install `auto-model-effort@Gianoooo`.
 - Add `author` and a marketplace description (validation warnings).
 - Measure again with a dataset written by someone else.
