@@ -32,7 +32,7 @@ export async function llmPick($: any, text: string): Promise<Pick> {
   const r = await $.model.complete({
     model: 'haiku',
     maxTokens: 60,
-    prompt: `Pick a model (haiku|sonnet|opus) and an effort (low|medium|high|xhigh|max) for this request. Reply with JSON only: {"model":"..","effort":"..","reason":"max 8 words"}.\n\nRequest:\n${text.slice(0, 2000)}`,
+    prompt: `Pick the cheapest model that does the job well, and an effort. Reply with JSON only: {"model":"..","effort":"..","reason":"max 8 words"}.\nhaiku/low: lookups, short answers, translations, renames, typos, formatting, small talk, sample data.\nsonnet/medium: routine coding, tests, docs, scripts, edits in a few files, debugging a clear error.\nopus/high: design decisions, unclear bugs, performance, concurrency, security, wide refactors, risky reviews.\nEffort: low = quick; medium = default; high = correctness matters; xhigh|max only if asked.\nWhen torn between two, pick the higher.\n\nRequest:\n${text.slice(0, 2000)}`,
   })
   try {
     const o = JSON.parse(r.text.match(/\{[\s\S]*\}/)![0])
