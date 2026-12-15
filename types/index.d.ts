@@ -3,7 +3,7 @@ export type Pick = Level & { why: string }
 
 declare module 'claude-code' {
   interface PluginState {
-    'auto-model': {
+    'auto-model-effort': {
       last: { text: string; pick: Pick } | null
       next: Level | null
       used: { model: string; effort?: string } | null

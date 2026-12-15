@@ -10,7 +10,7 @@ const MID = /\b(scriv|crea|implementa|modifica|aggiungi|correggi|fix|test|script
 const EASY = /^(ciao|grazie|ok|s[iì]|no|hi|thanks)\b|\b(traduci|riassumi|cos'?[eè]|che ore|definisci|elenca|ricordami|ripetimi|translate|summari[sz]e|what is|remind me)\b/i
 // Small mechanical edits: cheapest model. shortcut: keyword list, extend as misses show up.
 const TRIVIAL = /\b(typo|refuso|rinomin|rename|gitignore|fittizi|dummy)/i
-const TAG = /\[(opus|sonnet|haiku)(:(low|medium|high|xhigh|max))?\]/i
+const TAG = /\[(fable|opus|sonnet|haiku)(:(low|medium|high|xhigh|max))?\]/i
 
 export const classify = (text: string): Pick | null => {
   const t = text.trim()
@@ -24,29 +24,43 @@ export const classify = (text: string): Pick | null => {
 }
 
 const LEVELS: ModelEffort[] = ['low', 'medium', 'high', 'xhigh', 'max']
-const MODELS = ['haiku', 'sonnet', 'opus']
+const MODELS = ['haiku', 'sonnet', 'opus', 'fable'] // shortcut: fable only by [fable] tag or Model ▲, rules never pick it (cost); needs an account that has it
 
 // Fallback: the small model picks for cases the rules cannot decide.
-// shortcut: one extra haiku call only for ambiguous prompts; on error it falls back to sonnet·medium.
-export async function llmPick($: any, text: string): Promise<Pick> {
-  const r = await $.model.complete({
-    model: 'haiku',
-    maxTokens: 60,
-    prompt: `Pick the cheapest model that does the job well, and an effort. Reply with JSON only: {"model":"..","effort":"..","reason":"max 8 words"}.\nhaiku/low: lookups, short answers, translations, renames, typos, formatting, small talk, sample data.\nsonnet/medium: routine coding, tests, docs, scripts, edits in a few files, debugging a clear error.\nopus/high: design decisions, unclear bugs, performance, concurrency, security, wide refactors, risky reviews.\nEffort: low = quick; medium = default; high = correctness matters; xhigh|max only if asked.\nWhen torn between two, pick the higher.\n\nRequest:\n${text.slice(0, 2000)}`,
-  })
+// shortcut: one extra haiku call only for ambiguous prompts; on timeout or error it falls back to sonnet·medium.
+export async function llmPick($: any, text: string, context = ''): Promise<Pick> {
+  const dflt: Pick = { model: 'sonnet', effort: 'medium', why: 'standard' }
   try {
-    const o = JSON.parse(r.text.match(/\{[\s\S]*\}/)![0])
-    if (MODELS.includes(o.model) && LEVELS.includes(o.effort)) return { model: o.model, effort: o.effort as ModelEffort, why: String(o.reason ?? 'small model').slice(0, 60) }
+    const r = await $.model.complete({
+      model: 'haiku',
+      maxTokens: 60,
+      timeoutMs: 15_000,
+      prompt: `Pick the cheapest model that does the job well, and an effort. Reply with JSON only: {"model":"..","effort":"..","reason":"max 8 words"}.\nhaiku/low: lookups, short answers, translations, renames, typos, formatting, small talk, sample data.\nsonnet/medium: routine coding, tests, docs, scripts, edits in a few files, debugging a clear error.\nopus/high: design decisions, unclear bugs, performance, concurrency, security, wide refactors, risky reviews.\nEffort: low = quick; medium = default; high = correctness matters; xhigh|max only if asked.\nWhen torn between two, pick the higher.\n\nPrevious assistant reply (truncated; a short request may refer to it):\n${context || '(none)'}\n\nRequest:\n${text.slice(0, 2000)}`,
+    })
+    if (r.isAnswered === false) return dflt
+    const o = JSON.parse(r.text.match(/\{[\s\S]*?\}/)![0])
+    if (MODELS.slice(0, 3).includes(o.model) && LEVELS.includes(o.effort)) return { model: o.model, effort: o.effort as ModelEffort, why: String(o.reason ?? 'small model').slice(0, 60) }
   } catch {}
-  return { model: 'sonnet', effort: 'medium', why: 'standard' }
+  return dflt
 }
 
-const LAST = atom({ plugin: 'auto-model', key: 'last' } as const, null as { text: string; pick: Pick } | null)
-const VERSION = '0.3.1'
+// Last assistant reply, so a short request ("do it", "the second one") is judged on what it refers to.
+async function lastReply($: any): Promise<string> {
+  try {
+    const m: { role: string; text: string }[] = await $.session.messages()
+    for (let i = m.length - 1; i >= 0; i--) if (m[i]!.role === 'assistant' && m[i]!.text.trim()) return m[i]!.text.slice(0, 400)
+  } catch {}
+  return ''
+}
+
+const LAST = atom({ plugin: 'auto-model-effort', key: 'last' } as const, null as { text: string; pick: Pick } | null)
+const VERSION = '0.4.0'
 let prev: Level | undefined // last choice in use, baseline for stability
+let seen: string | undefined // picker values last seen: a change means the user moved the picker
+let held = false // user moved the picker: hands off until /mode or the Mode button
 let choice: Pick | undefined // choice in use; a retry sets it directly, without going through prompt.submit
-const USED = atom({ plugin: 'auto-model', key: 'used' } as const, null as { model: string; effort?: string } | null)
-const NEXT = atom({ plugin: 'auto-model', key: 'next' } as const, null as Level | null)
+const USED = atom({ plugin: 'auto-model-effort', key: 'used' } as const, null as { model: string; effort?: string } | null)
+const NEXT = atom({ plugin: 'auto-model-effort', key: 'next' } as const, null as Level | null)
 
 // History: the user's corrections (retries with /retry, buttons, or picks in ask mode).
 // shortcut: similarity by shared words (Jaccard), not by meaning; if it misfires, switch to the small model.
@@ -86,7 +100,7 @@ export const stabilize = (prev: Level | undefined, pick: Pick): Pick => {
 
 const up = (l: Level): Level | null => {
   const i = MODELS.indexOf(l.model)
-  return i < 2 ? { model: MODELS[i + 1]!, effort: l.effort } : null
+  return i < MODELS.length - 1 ? { model: MODELS[i + 1]!, effort: l.effort } : null
 }
 const upEffort = (l: Level): ModelEffort | null => {
   const i = LEVELS.indexOf(l.effort)
@@ -99,7 +113,7 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     const forced = await read($, NEXT)
     if (!forced && (e.command || e.isMeta)) return next(e)
-    if (mode === 'off' && !forced) {
+    if ((mode === 'off' || held) && !forced) {
       choice = undefined
       return next(e)
     }
@@ -119,10 +133,12 @@ export const register: Register = on => {
     await update($, LAST, () => ({ text: e.text, pick }))
     $.ui.status(`${pick.model}·${pick.effort} (${pick.why})`)
     return next(e)
-  })
+  }).catch(($, e, next) => next(e)) // an error in the choice must never block the request
 
   on('session.start', async ($, e, next) => {
     declined = false
+    held = false
+    seen = undefined
     mode = ((await $.store.get('mode')) as typeof mode) ?? 'auto'
     await $.command.register({ name: 'mode', description: 'Model selection mode: /mode auto | ask | off' })
     await $.command.register({ name: 'history', description: 'Show learned corrections: /history [reset]' })
@@ -134,6 +150,7 @@ export const register: Register = on => {
     const m = e.args.trim().toLowerCase()
     if (m !== 'auto' && m !== 'ask' && m !== 'off') return { text: `Mode: ${mode}. Use /mode auto | ask | off.` }
     mode = m
+    held = false
     await $.store.set('mode', m)
     return { text: `Mode: ${m}.` }
   })
@@ -165,6 +182,15 @@ export const register: Register = on => {
 
   // Main loop only: subagents keep their own model.
   on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined) {
+      const key = `${e.model}|${String(e.effort)}`
+      if (seen !== undefined && seen !== key) {
+        held = true
+        choice = undefined
+        prev = undefined
+      }
+      seen = key
+    }
     const ok = choice && e.agentId === undefined
     const sent = ok ? { ...e, model: choice!.model, ...(e.effort !== undefined && { effort: choice!.effort }) } : e
     // Record what is actually sent: the row shows this, not the choice.
@@ -183,12 +209,13 @@ export const register: Register = on => {
     const eff = upEffort({ model, effort })
     const cycle = async () => {
       mode = mode === 'auto' ? 'ask' : mode === 'ask' ? 'off' : 'auto'
+      held = false
       await $.store.set('mode', mode)
       await update($, LAST, l => (l ? { ...l } : l)) // a write redraws the row
     }
     return (
       <Box>
-        <Text dimColor>◆ used: {used?.model ?? model} · {used ? (used.effort ?? 'no effort sent') : effort} — {last.pick.why} · v{VERSION} </Text>
+        <Text dimColor>◆ used: {used?.model ?? model} · {used ? (used.effort ?? 'no effort sent') : effort} — {last.pick.why} · v{VERSION}{held ? ' · picker manual: /mode auto to resume' : ''} </Text>
         {eff && <Button key="eff" label="Effort ▲" onPress={() => rerun($, last.text, { model, effort: eff })} />}
         {up1 && <Button key="mod" label="Model ▲" onPress={() => rerun($, last.text, up1)} />}
         <Button key="mode" label={`Mode: ${mode}`} onPress={cycle} />
@@ -201,7 +228,7 @@ export const register: Register = on => {
 async function decide($: any, text: string): Promise<Pick> {
   const c = classify(text)
   if (c?.why === 'manual') return c
-  return fromHistory(await getHist($), text) ?? c ?? (await llmPick($, text))
+  return fromHistory(await getHist($), text) ?? c ?? (await llmPick($, text, await lastReply($)))
 }
 
 // Long chat + cheaper model wanted: summarize first, then switch, or stay (the cache is lost either way on a switch).
@@ -225,6 +252,7 @@ export async function downgrade($: any, raw: Pick, kept: Pick): Promise<Pick> {
 
 // Reruns the last request at the level picked by a button or /retry.
 async function rerun($: any, text: string, level: Level) {
+  held = false
   choice = { ...level, why: 'retry' }
   prev = { model: level.model, effort: level.effort }
   await update($, NEXT, () => level)
