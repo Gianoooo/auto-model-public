@@ -12,6 +12,13 @@ const EASY = /^(ciao|grazie|ok|s[iì]|no|hi|thanks)\b|\b(traduci|riassumi|cos'?[
 const TRIVIAL = /\b(typo|refuso|rinomin|rename|gitignore|fittizi|dummy)/i
 const TAG = /\[(fable|opus|sonnet|haiku)(:(low|medium|high|xhigh|max))?\]/i
 
+// Project threads wrap the person's words in a wake envelope: classify only what they wrote.
+// shortcut: regex on the envelope tags, not a parser; if the envelope format changes it falls back to the full text.
+export const userText = (text: string): string => {
+  const own = [...text.matchAll(/<(?:message[^>]*trigger="true"[^>]*|cited[^>]*author="user"[^>]*)>([\s\S]*?)<\/(?:message|cited)>/g)].map(m => m[1]!.trim())
+  return own.length ? own.join('\n') : text
+}
+
 export const classify = (text: string): Pick | null => {
   const t = text.trim()
   const tag = t.match(TAG)
@@ -54,7 +61,7 @@ async function lastReply($: any): Promise<string> {
 }
 
 const LAST = atom({ plugin: 'auto-model-effort', key: 'last' } as const, null as { text: string; pick: Pick } | null)
-const VERSION = '0.4.0'
+const VERSION = '0.4.1'
 let prev: Level | undefined // last choice in use, baseline for stability
 let seen: string | undefined // picker values last seen: a change means the user moved the picker
 let held = false // user moved the picker: hands off until /mode or the Mode button
@@ -117,7 +124,7 @@ export const register: Register = on => {
       choice = undefined
       return next(e)
     }
-    const raw = forced ? undefined : await decide($, e.text)
+    const raw = forced ? undefined : await decide($, userText(e.text))
     let pick: Pick = forced ? { ...forced, why: 'retry' } : stabilize(prev, raw!)
     if (mode === 'auto' && raw && prev && MODELS.indexOf(raw.model) < MODELS.indexOf(prev.model) && pick.model === prev.model) {
       pick = await downgrade($, raw, pick)
