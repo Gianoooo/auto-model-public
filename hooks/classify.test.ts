@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { classify, downgrade, fromHistory, llmPick, stabilize } from './register'
+import { classify, downgrade, fromHistory, llmPick, stabilize, userText } from './register'
 import { CASES } from './dataset'
 
 test('dataset: regole deterministiche', () => {
@@ -59,4 +59,10 @@ test('fallback: errore o timeout non blocca', async () => {
   expect((await llmPick(boom, 'ciao')).model).toBe('sonnet')
   expect((await llmPick(unanswered, 'ciao')).model).toBe('sonnet')
   expect(classify('[fable:high] pensaci')!.model).toBe('fable')
+})
+
+test('thread di progetto: classifica solo il messaggio della persona, non la busta', () => {
+  const env = `<wake reason="mention"><message trigger="true" from="human">SI GRAZIE</message></wake>\n${'architettura debug security '.repeat(80)}`
+  expect(classify(userText(env))?.model).toBe('haiku')
+  expect(userText('ciao')).toBe('ciao')
 })
