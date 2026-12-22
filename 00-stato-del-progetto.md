@@ -2,7 +2,7 @@
 
 > 🇬🇧 **English version below**, after the Italian one.
 
-Aggiornato: 2026-12-15 · versione 0.4.0 · su `main` (PR #1 unita)
+Aggiornato: 2026-12-22 · versione 0.4.1 · su `main` (PR #3 unita)
 
 ## Goal
 Mod per Claude Code che sceglie modello ed effort per ogni richiesta, al costo più basso possibile.
@@ -23,6 +23,7 @@ Non sono uno sviluppatore: lavoro con Claude. Risposte brevi, codice nel repo Gi
 - Regole corrette: `progett` non prende più "progetto"; regola `TRIVIAL`; nuovi termini HARD. Errori sulle regole: da 6 a 1 sui 107 casi disponibili (tarati sugli stessi casi).
 - Prompt del fallback con tabella dei livelli: 34→37 modelli giusti su 42 casi.
 - v0.4.0: fallback con timeout e `.catch`, menu manuale rispettato, ultima risposta al fallback, tag `[fable]`, rinomina in `auto-model-effort`.
+- v0.4.1: nei thread dei progetti classifica solo il messaggio della persona, non l'involucro.
 
 ## Decisioni
 - Tenere le regole a parole chiave (costo basso). Non copiare il classificatore su ogni prompt.
@@ -44,7 +45,7 @@ Non sono uno sviluppatore: lavoro con Claude. Risposte brevi, codice nel repo Gi
 
 # 00 – Project status: auto-model-effort
 
-Updated: 2026-12-15 · version 0.4.0 · on `main` (PR #1 merged)
+Updated: 2026-12-22 · version 0.4.1 · on `main` (PR #3 merged)
 
 ## Goal
 A Claude Code mod that picks the model and effort for each request at the lowest possible cost.
@@ -65,6 +66,7 @@ I am not a developer: I work with Claude. Short answers, code in the GitHub repo
 - Rules fixed: `progett` no longer matches "progetto"; `TRIVIAL` rule; new HARD terms. Rule errors went from 6 to 1 on the 107 available cases (tuned on the same cases).
 - Fallback prompt with a level table: 34→37 right models out of 42 cases.
 - v0.4.0: fallback with timeout and `.catch`, manual picker respected, last reply sent to the fallback, `[fable]` tag, renamed to `auto-model-effort`.
+- v0.4.1: in project threads it classifies only the person's message, not the envelope.
 
 ## Decisions
 - Keep keyword rules (low cost). Do not copy the classifier-on-every-prompt design.
