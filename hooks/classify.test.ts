@@ -66,3 +66,15 @@ test('thread di progetto: classifica solo il messaggio della persona, non la bus
   expect(classify(userText(env))?.model).toBe('haiku')
   expect(userText('ciao')).toBe('ciao')
 })
+
+test('risposte brevi: decide il messaggio precedente di Claude', () => {
+  const m = (reply: string, context = '') => classify(reply, context)?.model
+  for (const c of ['Implemento il punto 1?', 'Ora aggiungo il campo email.', 'Correggo la riga 28?', 'Vuoi che scriva i test?', 'Ho finito. Vuoi che aggiunga i test?', 'Ho finito, vuoi che aggiunga i test?', 'Vuoi che proceda?', 'Approvi la correzione 2?', 'Vuoi che pubblichi il ramo?', 'Installo la dipendenza?', 'Ho finito. È tutto chiaro?'])
+    for (const r of ['sì', 'si', 'ok', 'va bene', 'Sì, grazie', 'Ok procedi']) expect(m(r, c)).toBe('sonnet')
+  expect(m('sì', 'Procedo con la revisione di sicurezza?')).toBe('opus')
+  for (const c of ['Ho finito.', 'Non ci sono altri punti da implementare.', 'È tutto pronto.', 'Ho aggiunto i test e corretto il bug di sicurezza.', 'I test sono stati completati.', 'Nessuna modifica in sospeso.', ''])
+    for (const r of ['ok', 'va bene', 'ciao', 'sì']) expect(m(r, c)).toBe('haiku')
+  expect(m('no', 'Implemento il punto 1?')).toBe('haiku')
+  expect(m('No, grazie', 'Procedo con la revisione di sicurezza?')).toBe('haiku')
+  for (const r of ['No, implementa il punto 2', 'Ok, aggiungi i test', 'va bene, correggi la riga 28', 'ciao, scrivi una funzione', 'Sì, aggiungi il campo']) expect(m(r, 'Ho finito.')).toBe('sonnet')
+})
