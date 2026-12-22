@@ -12,11 +12,14 @@ async function step($: Engine, input: TurnStepInput) {
   return s.result
 }
 
-function engine(on: On, sent: string[]) {
+function engine(on: On, sent: string[], saved: { text: string }[] = []) {
   on('command.register', () => ({ value: { command: 'x' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('store.get', (_, e) => ({ value: e.key === 'mode' ? 'auto' : undefined }))
-  on('store.set', () => ({ value: undefined }))
+  on('store.set', (_, e) => {
+    if (e.key === 'history') saved.push(...(e.value as { text: string }[]))
+    return { value: undefined }
+  })
   on('ui.status', () => ({ value: undefined }))
   on('prompt.submit', (_, e) => e)
   on('turn.step', async function* (_, e) {
@@ -37,4 +40,18 @@ test('il menu manuale vince e resta vinto', async ($, on) => {
   await $.prompt.submit({ text: 'debug the race condition again', origin: { kind: 'composer' }, wait: false })
   await step($, { ...STEP, turnId: 't2', model: 'claude-haiku-5-5', effort: 'low' })
   expect(sent[2]).toBe('claude-haiku-5-5|low')
+})
+
+test('"sì" segue la domanda in fondo a una risposta lunga; lo storico salva solo il messaggio', async ($, on) => {
+  const sent: string[] = []
+  const saved: { text: string }[] = []
+  on('session.messages', () => ({ value: [{ role: 'assistant', text: 'Riepilogo iniziale. '.repeat(60) + 'Procedo con la revisione di sicurezza?' }] }) as any)
+  engine(on, sent, saved)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.prompt.submit({ text: '<wake reason="mention"><message trigger="true" from="human">sì</message></wake>', origin: { kind: 'composer' }, wait: false })
+  await step($, STEP)
+  expect(sent[0]).toBe('opus|high')
+  await $.command.run({ command: 'retry', args: 'model' } as any)
+  await new Promise(r => setTimeout(r, 50))
+  expect(saved[0]?.text).toBe('sì')
 })

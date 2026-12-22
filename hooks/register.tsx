@@ -6,7 +6,7 @@ type Level = { model: string; effort: ModelEffort }
 
 // Keywords (Italian and English): null when no rule decides, so the small model answers.
 const HARD = /\b(architettur|progetta|progettare|refactor|debug|bug|perch[eé] non|ottimizz|sicurezz|security|audit|migra|algoritm|dimostr|analizz|strategi|design|race condition|concorren|deadlock|flaky|memory leak|lock-free|token rotation|jwt|crittograf)/i
-const MID = /\b(scriv|crea|implementa|modifica|aggiungi|correggi|fix|test|script|funzione|codice|write|create|implement|add|update)/i
+const MID = /\b(scriv|crea|creo|creiamo|modific|aggiung|corregg|fix|test|script|funzione|codice|write|create|implement|add|update)/i
 const EASY = /^(ciao|grazie|ok|s[iì]|no|hi|thanks)\b|\b(traduci|riassumi|cos'?[eè]|che ore|definisci|elenca|ricordami|ripetimi|translate|summari[sz]e|what is|remind me)\b/i
 // Small mechanical edits: cheapest model. shortcut: keyword list, extend as misses show up.
 const TRIVIAL = /\b(typo|refuso|rinomin|rename|gitignore|fittizi|dummy)/i
@@ -19,12 +19,30 @@ export const userText = (text: string): string => {
   return own.length ? own.join('\n') : text
 }
 
-export const classify = (text: string): Pick | null => {
+// Bare replies ("ok", "sì grazie", "no"): they carry no task, so the assistant's previous message decides.
+const ACK = /^(?:(?:ok|okay|va bene|s[iì]|no|certo|perfetto|d'accordo|approvo|procedi|vai|ciao|grazie(?: mille)?|yes|sure|go ahead|hi|thanks)(?![\p{L}\d])[\s,.!]*)+$/iu
+const ACK_START = /^(?:ok|okay|va bene|s[iì]|no|ciao|yes|hi)(?![\p{L}\d])/iu
+export const isAck = (text: string) => ACK.test(text.trim())
+// Go-ahead verbs, only looked for in the assistant's message.
+const GO = /\b(proced|approv|faccia|faccio|prepar|applic|proceed|go ahead)/i
+// Sentences that report finished work ("ho aggiunto i test", "è tutto pronto"): not a proposal.
+const REPORT = /\b(ho|abbiamo|stat[oaie]|finit[oaie]|completat[oaie]|conclus[oaie]|terminat[oaie]|tutto (?:pronto|fatto|a posto)|non (?:ci sono|c'è|resta|restano|rimane|rimangono)|i've|have|has|was|were|done|finished|nothing|nessun[ao]?)(?![\p{L}\d])/iu
+// Level of the work proposed in the assistant's message, or null. Any question counts as a proposal, whatever its verb, even next to "I'm done".
+export const proposed = (context: string): Pick | null => {
+  const open = (context.match(/[^.!?\n]+[.!?]*/g) ?? []).filter(s => s.includes('?') || !REPORT.test(s))
+  if (open.some(s => HARD.test(s) && (s.includes('?') || MID.test(s) || GO.test(s)))) return { model: 'opus', effort: 'high', why: 'complex' }
+  if (open.some(s => s.includes('?') || MID.test(s) || GO.test(s))) return { model: 'sonnet', effort: 'medium', why: 'standard' }
+  return null
+}
+
+export const classify = (text: string, context = ''): Pick | null => {
   const t = text.trim()
   const tag = t.match(TAG)
   if (tag) return { model: tag[1]!.toLowerCase(), effort: (tag[3]?.toLowerCase() ?? 'medium') as ModelEffort, why: 'manual' }
   if (HARD.test(t) || t.length > 1500) return { model: 'opus', effort: 'high', why: 'complex' }
+  if (isAck(t)) return (/^no(?![\p{L}\d])/iu.test(t) ? null : proposed(context)) ?? { model: 'haiku', effort: 'low', why: 'simple' }
   if (TRIVIAL.test(t) && t.length < 120) return { model: 'haiku', effort: 'low', why: 'simple' }
+  if (ACK_START.test(t) && MID.test(t)) return { model: 'sonnet', effort: 'medium', why: 'standard' }
   if (EASY.test(t) && t.length < 60) return { model: 'haiku', effort: 'low', why: 'simple' }
   if (MID.test(t)) return { model: 'sonnet', effort: 'medium', why: 'standard' }
   return null
@@ -55,13 +73,13 @@ export async function llmPick($: any, text: string, context = ''): Promise<Pick>
 async function lastReply($: any): Promise<string> {
   try {
     const m: { role: string; text: string }[] = await $.session.messages()
-    for (let i = m.length - 1; i >= 0; i--) if (m[i]!.role === 'assistant' && m[i]!.text.trim()) return m[i]!.text.slice(0, 400)
+    for (let i = m.length - 1; i >= 0; i--) if (m[i]!.role === 'assistant' && m[i]!.text.trim()) return m[i]!.text.trim().slice(-400) // the end: that is where the question is
   } catch {}
   return ''
 }
 
 const LAST = atom({ plugin: 'auto-model-effort', key: 'last' } as const, null as { text: string; pick: Pick } | null)
-const VERSION = '0.4.1'
+const VERSION = '0.4.2'
 let prev: Level | undefined // last choice in use, baseline for stability
 let seen: string | undefined // picker values last seen: a change means the user moved the picker
 let held = false // user moved the picker: hands off until /mode or the Mode button
@@ -89,7 +107,8 @@ export const fromHistory = (hist: Fix[], text: string): Pick | null => {
   return { model: model!, effort: effort as ModelEffort, why: 'history' }
 }
 const getHist = async ($: any): Promise<Fix[]> => ((await $.store.get('history')) as Fix[] | undefined) ?? []
-async function learn($: any, text: string, l: Level) {
+async function learn($: any, raw: string, l: Level) {
+  const text = userText(raw) // project threads: store the person's words, not the envelope
   const hist = await getHist($)
   await $.store.set('history', [...hist, { words: words(text), model: l.model, effort: l.effort, text: text.slice(0, 80) }].slice(-200))
 }
@@ -233,8 +252,9 @@ export const register: Register = on => {
 
 // Order: manual tag > history (free) > rules > small model (paid).
 async function decide($: any, text: string): Promise<Pick> {
-  const c = classify(text)
-  if (c?.why === 'manual') return c
+  const ack = isAck(text)
+  const c = classify(text, ack ? await lastReply($) : '')
+  if (c && (ack || c.why === 'manual')) return c // a bare "ok" means something different each time: history does not apply
   return fromHistory(await getHist($), text) ?? c ?? (await llmPick($, text, await lastReply($)))
 }
 

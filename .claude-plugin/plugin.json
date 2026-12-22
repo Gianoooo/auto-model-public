@@ -1,6 +1,6 @@
 {
   "name": "auto-model-effort",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Picks the model and effort for each request based on its text",
   "types": "./types/index.d.ts"
 }

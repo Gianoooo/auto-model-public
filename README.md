@@ -22,7 +22,7 @@ Disponibile solo in Claude Code (terminale, app desktop, sessioni cloud). Non fu
 Per ogni richiesta, in quest'ordine:
 1. **Tag manuale**: `[opus]`, `[sonnet:high]`, `[haiku:low]`, `[fable]` nel messaggio. Fable solo con il tag o con **Model ▲**: le regole non lo scelgono mai, e serve un account che lo abbia.
 2. **Storico**: se due o più correzioni passate sono simili, usa il livello che hai scelto più spesso.
-3. **Regole a parole chiave**: debug, architettura, sicurezza → Opus · high; codice → Sonnet · medium; saluti e traduzioni → Haiku · low.
+3. **Regole a parole chiave**: debug, architettura, sicurezza → Opus · high; codice → Sonnet · medium; saluti e traduzioni → Haiku · low. Se rispondi solo "sì", "ok" o "va bene", decide la fine dell'ultima risposta di Claude (lo storico non si applica): se fa una domanda o propone un lavoro → Sonnet, o Opus se è complesso; altrimenti → Haiku. Un semplice "no" → Haiku.
 4. **Modello piccolo (Haiku)**: solo per le richieste che le regole non decidono. Vede anche l'ultima risposta di Claude, per capire richieste brevi come "fallo". Se la chiamata fallisce o supera 15 secondi, usa Sonnet · medium.
 
 Se cambi a mano il modello o l'effort dai menu di Claude Code, la mod si ferma e rispetta la tua scelta finché non usi `/mode` o il pulsante **Mode**.
@@ -86,7 +86,7 @@ Available only in Claude Code (terminal, desktop app, cloud sessions). It does n
 For each request, in this order:
 1. **Manual tag**: `[opus]`, `[sonnet:high]`, `[haiku:low]`, `[fable]` in the message. Fable only by tag or **Model ▲**: the rules never pick it, and your account needs access to it.
 2. **History**: if two or more past corrections are similar, it uses the level you chose most often.
-3. **Keyword rules**: debug, architecture, security → Opus · high; code → Sonnet · medium; greetings and translations → Haiku · low.
+3. **Keyword rules**: debug, architecture, security → Opus · high; code → Sonnet · medium; greetings and translations → Haiku · low. If you reply only "yes", "ok" or "sure", the end of Claude's last reply decides (history does not apply): if it asks a question or proposes work → Sonnet, or Opus if it is complex; otherwise → Haiku. A plain "no" → Haiku.
 4. **Small model (Haiku)**: only for requests the rules cannot decide. It also sees Claude's last reply, to understand short requests such as "do it". If the call fails or takes over 15 seconds, it uses Sonnet · medium.
 
 If you change the model or effort by hand in Claude Code's menus, the mod steps aside and respects your choice until you use `/mode` or the **Mode** button.

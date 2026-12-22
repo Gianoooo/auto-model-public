@@ -2,7 +2,7 @@
 
 > 🇬🇧 **English version below**, after the Italian one.
 
-Aggiornato: 2026-12-22 · versione 0.4.1 · su `main` (PR #3 unita)
+Aggiornato: 2026-12-22 · versione 0.4.2
 
 ## Goal
 Mod per Claude Code che sceglie modello ed effort per ogni richiesta, al costo più basso possibile.
@@ -12,7 +12,7 @@ Non sono uno sviluppatore: lavoro con Claude. Risposte brevi, codice nel repo Gi
 
 ## File
 - `hooks/register.tsx`: tutta la logica (regole, fallback Haiku, storico, stabilità, UI).
-- `hooks/classify.test.ts`, `hooks/picker.test.ts`: test (`claude plugin test .`, 8 test).
+- `hooks/classify.test.ts`, `hooks/picker.test.ts`: test (`claude plugin test .`, 11 test).
 - `hooks/dataset.ts`: 18 casi miei + 40 casi neutri (etichette di Claude, da rivedere).
 - `.claude-plugin/`, `types/index.d.ts`: manifest e tipi.
 - `README.md`: italiano e inglese.
@@ -24,6 +24,7 @@ Non sono uno sviluppatore: lavoro con Claude. Risposte brevi, codice nel repo Gi
 - Prompt del fallback con tabella dei livelli: 34→37 modelli giusti su 42 casi.
 - v0.4.0: fallback con timeout e `.catch`, menu manuale rispettato, ultima risposta al fallback, tag `[fable]`, rinomina in `auto-model-effort`.
 - v0.4.1: nei thread dei progetti classifica solo il messaggio della persona, non l'involucro.
+- v0.4.2: "sì"/"ok" valutati in base alla fine dell'ultima risposta di Claude (una domanda conta sempre come proposta); storico salvato senza involucro; il fallback legge gli ultimi 400 caratteri, non i primi.
 
 ## Decisioni
 - Tenere le regole a parole chiave (costo basso). Non copiare il classificatore su ogni prompt.
@@ -45,7 +46,7 @@ Non sono uno sviluppatore: lavoro con Claude. Risposte brevi, codice nel repo Gi
 
 # 00 – Project status: auto-model-effort
 
-Updated: 2026-12-22 · version 0.4.1 · on `main` (PR #3 merged)
+Updated: 2026-12-22 · version 0.4.2
 
 ## Goal
 A Claude Code mod that picks the model and effort for each request at the lowest possible cost.
@@ -55,7 +56,7 @@ I am not a developer: I work with Claude. Short answers, code in the GitHub repo
 
 ## Files
 - `hooks/register.tsx`: all the logic (rules, Haiku fallback, history, stability, UI).
-- `hooks/classify.test.ts`, `hooks/picker.test.ts`: tests (`claude plugin test .`, 8 tests).
+- `hooks/classify.test.ts`, `hooks/picker.test.ts`: tests (`claude plugin test .`, 11 tests).
 - `hooks/dataset.ts`: 18 of my cases + 40 neutral cases (labels by Claude, to be reviewed).
 - `.claude-plugin/`, `types/index.d.ts`: manifests and types.
 - `README.md`: Italian and English.
@@ -67,6 +68,7 @@ I am not a developer: I work with Claude. Short answers, code in the GitHub repo
 - Fallback prompt with a level table: 34→37 right models out of 42 cases.
 - v0.4.0: fallback with timeout and `.catch`, manual picker respected, last reply sent to the fallback, `[fable]` tag, renamed to `auto-model-effort`.
 - v0.4.1: in project threads it classifies only the person's message, not the envelope.
+- v0.4.2: "yes"/"ok" judged on the end of Claude's last reply (a question always counts as a proposal); history saved without the envelope; the fallback reads the last 400 characters, not the first.
 
 ## Decisions
 - Keep keyword rules (low cost). Do not copy the classifier-on-every-prompt design.
